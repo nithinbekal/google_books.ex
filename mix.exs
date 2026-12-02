@@ -3,31 +3,27 @@ defmodule GoogleBooks.Mixfile do
 
   def project do
     [app: :google_books,
-     version: "0.0.2",
-     elixir: "~> 1.2",
+     version: "0.1.0",
+     elixir: "~> 1.17",
      description: "A simple wrapper for Google Books API",
-     package: package,
+     package: package(),
      docs: [extras: ["README.md"]],
-     deps: deps]
-  end
-
-  def application do
-    [applications: [:httpoison, :poison]]
+     deps: deps()]
   end
 
   defp deps do
     [
-      {:earmark, ">= 0.0.0", only: :dev},
-      {:ex_doc, ">= 0.0.0", only: :dev},
+      {:ex_doc, "~> 0.40", only: :dev, runtime: false},
+      {:meck, "~> 1.2", only: :test},
 
-      {:httpoison, "~> 0.8.0"},
-      {:poison, ">= 1.0.0"},
+      {:httpoison, "~> 3.0"},
+      {:poison, "~> 5.0 or ~> 6.0"},
     ]
   end
 
   def package do
     [ name: :google_books,
-      files: ["lib", "mix.exs", "README.md"],
+      files: ["lib", "mix.exs", "README.md", "CHANGELOG.md"],
       maintainers: ["Nithin Bekal"],
       licenses: ["MIT"],
       links: %{"Github" => "https://github.com/nithinbekal/google_books.ex"},

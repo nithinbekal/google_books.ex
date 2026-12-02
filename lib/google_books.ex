@@ -11,28 +11,38 @@ defmodule GoogleBooks do
   Searches for a book by the given ISBN.
   Returns a map containing the book information if found.
 
-  Returns the atom `:not_found` if there is no result.
+  Pass `api_key: key` to identify your application to Google.
 
-      GoogleBooks.find_by_isbn("978-1338099133")
+  Returns `:not_found` if there is no result, `{:error, {:http_status, status}}`
+  for a non-successful HTTP response, `{:error, {:transport, reason}}` for a
+  request failure, or `{:error, :invalid_response}` for an invalid response body.
+
+      GoogleBooks.find_by_isbn("978-1338099133", api_key: key)
 
   """
-  def find_by_isbn(isbn) do
-    isbn
-    |> remove_dashes
-    |> build_url
-    |> get_json
-    |> decode_response
-    |> extract_volume_info
+  def find_by_isbn(isbn, opts \\ []) do
+    isbn = String.replace(isbn, "-", "")
+    params = [q: "isbn:#{isbn}"]
+
+    params =
+      case Keyword.get(opts, :api_key) do
+        nil -> params
+        key -> Keyword.put(params, :key, key)
+      end
+
+    case HTTPoison.get(@api_url, [], params: params) do
+      {:ok, %HTTPoison.Response{status_code: 200, body: body}} -> decode_volume(body)
+      {:ok, %HTTPoison.Response{status_code: status}} -> {:error, {:http_status, status}}
+      {:error, %HTTPoison.Error{reason: reason}} -> {:error, {:transport, reason}}
+    end
   end
 
-  defp remove_dashes(isbn), do: String.replace(isbn, "-", "")
-  defp build_url(isbn), do: "#{@api_url}?q=isbn:#{isbn}"
-  defp get_json(url), do: HTTPoison.get!(url).body
-  defp decode_response(json), do: Poison.decode!(json)
-
-  defp extract_volume_info(%{"totalItems" => 0}), do: :not_found
-
-  defp extract_volume_info(response) do
-    hd(response["items"])["volumeInfo"]
+  defp decode_volume(body) do
+    case Poison.decode(body) do
+      {:ok, %{"totalItems" => 0}} -> :not_found
+      {:ok, %{"items" => []}} -> :not_found
+      {:ok, %{"items" => [%{"volumeInfo" => volume} | _]}} when is_map(volume) -> volume
+      _ -> {:error, :invalid_response}
+    end
   end
 end
